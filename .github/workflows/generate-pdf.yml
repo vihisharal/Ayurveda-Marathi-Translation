@@ -1,0 +1,48 @@
+name: Generate Marathi Samhita PDF
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-pdf:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install Pandoc & XeLaTeX for Marathi
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pandoc texlive-xetex texlive-lang-other fonts-noto-core
+
+      - name: Clean Markdown Navigation Links for PDF
+        run: |
+          mkdir -p build_temp
+          cp -r 01-ashtanga-hridaya GLOSSARY.md build_temp/
+          # PDF मध्ये न चालणाऱ्या वरच्या व खालच्या नेव्हिगेशन ओळी तात्पुरत्या काढून टाकणे
+          find build_temp -name "*.md" -exec sed -i '/⬅️ मागील अध्याय/d' {} +
+
+      - name: Build Ashtanga Hridaya PDF
+        run: |
+          pandoc build_temp/GLOSSARY.md build_temp/01-ashtanga-hridaya/01-sutrasthana/*.md \
+            -o Ayurveda-Marathi-Sanhita.pdf \
+            --pdf-engine=xelatex \
+            --toc \
+            --toc-depth=2 \
+            -V mainfont="Noto Sans Devanagari" \
+            -V geometry:margin=1in \
+            -V fontsize=12pt \
+            -V linestretch=1.4
+
+      - name: Upload PDF to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-ebook
+          name: "बृहत्त्रयी संहिता - मराठी ई-बुक (PDF)"
+          files: |
+            Ayurveda-Marathi-Sanhita.pdf
